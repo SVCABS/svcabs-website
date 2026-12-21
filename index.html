@@ -332,10 +332,35 @@
       cursor: pointer; font-size: .78rem; font-weight: 500;
       color: var(--gray); transition: all var(--transition);
     }
-    .trip-toggle input[type=radio] { display: none; }
+    /* Visually hidden rather than display:none, so the radios stay keyboard-reachable. */
+    .trip-toggle input[type=radio] { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
     .trip-toggle input[type=radio]:checked + label {
       background: var(--navy); color: var(--white);
     }
+    .trip-toggle input[type=radio]:focus-visible + label { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+    /* ── FARE ESTIMATE (figures injected from fares.json by tools/build-fares.mjs) ── */
+    .fare-chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .55rem; }
+    .fare-chip {
+      flex: 1 1 auto; min-height: 36px;
+      padding: .3rem .7rem; border-radius: 999px;
+      border: 1.5px solid #D6E2F5; background: var(--white);
+      font: 500 .78rem/1.2 var(--font-body); color: var(--navy);
+      cursor: pointer; transition: background var(--transition), border-color var(--transition), color var(--transition);
+    }
+    .fare-chip small { display: block; font-size: .64rem; color: var(--gray); font-weight: 400; }
+    .fare-chip[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: var(--white); }
+    .fare-chip[aria-pressed="true"] small { color: rgba(255,255,255,.75); }
+    .fare-chip:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    @media (max-width: 480px) {
+      .fare-chips { display: grid; grid-template-columns: 1fr 1fr; }
+    }
+    .fare-est {
+      background: var(--light); border-radius: 8px;
+      padding: .5rem .75rem; margin-bottom: .6rem;
+    }
+    .fare-est-line { font-size: .88rem; font-weight: 600; color: var(--navy); margin: 0; font-variant-numeric: tabular-nums; }
+    .fare-est-note { font-size: .68rem; color: var(--gray); margin: .15rem 0 0; }
 
     .form-group { margin-bottom: .5rem; }
     .form-group label { font-size: .72rem; font-weight: 600; color: var(--navy); margin-bottom: .2rem; display: block; letter-spacing: .04em; text-transform: uppercase; }
@@ -627,6 +652,8 @@
       .stat-card .num { font-size: 2.2rem; }
     }
   </style>
+  <!-- Loader and hero fade-in are dismissed by JS; without it, show the page as-is. -->
+  <noscript><style>#loader { display: none; } .hero-content { opacity: 1; transform: none; }</style></noscript>
 </head>
 <body>
 
@@ -698,6 +725,9 @@
       <div class="col-lg-6">
         <div class="hero-content" id="heroContent">
           <div class="hero-eyebrow"><i class="fas fa-shield-alt"></i> Since 2000 · 50,000+ trips · GST-registered</div>
+          <!-- GBP-BADGE-HERO:START -->
+          <a href="https://maps.app.goo.gl/GTKWy6K5hmvCRwbw5?g_st=aw" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:.4rem;margin-top:.6rem;font-size:.85rem;font-weight:600;color:rgba(255,255,255,.85)"><span aria-hidden="true" style="color:#F5B301">★</span> 4.8 · 17 Google reviews</a>
+          <!-- GBP-BADGE-HERO:END -->
           <h1 id="heroHeading">Chennai's corporate transport partner <span class="gold">since 2000</span></h1>
           <p id="heroDesc">Employee shuttles and shift transport, airport transfers, outstation and local travel — run for Chennai's IT, BPO and manufacturing teams for twenty-five years. Named people who answer the phone, drivers we have verified, and invoices your finance team can audit.</p>
           <div class="hero-btns">
@@ -712,8 +742,11 @@
           <p class="sub">Quick booking · Confirmed via WhatsApp</p>
 
           <!-- Trip Type Toggle -->
-          <form id="bookingForm">
-          <div class="trip-toggle">
+          <!-- Without JS this form GETs api.whatsapp.com directly, so the button still
+               opens the chat; the JS handler replaces it with a prefilled message. -->
+          <form id="bookingForm" action="https://api.whatsapp.com/send" method="get" target="_blank">
+          <input type="hidden" name="phone" value="919444141019" />
+          <div class="trip-toggle" role="radiogroup" aria-label="Trip type">
             <input type="radio" name="tripType" id="localTrip" value="local" checked />
             <label for="localTrip"><i class="fas fa-city"></i> Local</label>
             <input type="radio" name="tripType" id="outstationTrip" value="outstation" />
@@ -721,16 +754,23 @@
             <input type="radio" name="tripType" id="airportTrip" value="airport" />
             <label for="airportTrip"><i class="fas fa-plane"></i> Airport</label>
           </div>
-            <div class="form-group">
-              <label>Your Name</label>
-              <input type="text" class="form-control" name="name" placeholder="Full name" required />
+            <!-- Fare estimate: hidden until JS has fare data, so no-JS shows the plain form. -->
+            <div class="fare-chips" id="fareChips" role="group" aria-label="Vehicle type" hidden></div>
+            <div class="fare-est" id="fareEst" hidden>
+              <p class="fare-est-line" id="fareEstLine" aria-hidden="true"></p>
+              <p class="fare-est-note" id="fareEstNote"></p>
+              <span class="visually-hidden" id="fareEstLive" aria-live="polite"></span>
             </div>
             <div class="form-group">
-              <label>Phone Number</label>
-              <input type="tel" class="form-control" name="phone" placeholder="+91 XXXXX XXXXX" required />
+              <label for="custName">Your Name <span style="text-transform:none;font-weight:400;color:var(--gray)">(optional)</span></label>
+              <input type="text" class="form-control" id="custName" name="cust_name" placeholder="Full name" autocomplete="name" />
             </div>
-            <button type="submit" class="btn-book">
-              <i class="fab fa-whatsapp"></i> Book on WhatsApp
+            <div class="form-group">
+              <label for="custPhone">Phone Number <span style="text-transform:none;font-weight:400;color:var(--gray)">(optional)</span></label>
+              <input type="tel" class="form-control" id="custPhone" name="cust_phone" placeholder="+91 XXXXX XXXXX" autocomplete="tel" />
+            </div>
+            <button type="submit" class="btn-book" id="bookBtn">
+              <i class="fab fa-whatsapp"></i> <span id="bookBtnText">Book on WhatsApp</span>
             </button>
             <p class="book-note">We’ll pick up the rest — pickup, timing and vehicle — in the chat. No advance payment.</p>
           </form>
@@ -928,6 +968,9 @@
       <h2>Two ways to reach us</h2>
       <p>Booking a ride and setting up company transport are different conversations — pick the one that fits.</p>
       <div class="section-line"></div>
+      <!-- GBP-BADGE-CONTACT:START -->
+      <a href="https://maps.app.goo.gl/GTKWy6K5hmvCRwbw5?g_st=aw" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:.4rem;margin-top:.6rem;font-size:.85rem;font-weight:600;color:var(--navy)"><span aria-hidden="true" style="color:#F5B301">★</span> 4.8 · 17 Google reviews</a>
+      <!-- GBP-BADGE-CONTACT:END -->
     </div>
     <div class="row g-4">
       <!-- Split intents: consumer booking vs corporate proposal -->
@@ -974,6 +1017,9 @@
             <div class="cinfo-text">
               <div class="lbl">Location</div>
               <span>Adyar, Chennai, Tamil Nadu 600020, IN</span>
+              <!-- GBP-MAPS:START -->
+              <div style="margin-top:.25rem"><a href="https://maps.app.goo.gl/GTKWy6K5hmvCRwbw5?g_st=aw" target="_blank" rel="noopener" style="font-size:.85rem;font-weight:600">See us on Google Maps <i class="fas fa-arrow-right" style="font-size:.7rem"></i></a></div>
+              <!-- GBP-MAPS:END -->
             </div>
           </div>
           <div class="cinfo-item">
@@ -1054,6 +1100,9 @@
           <div><i class="fas fa-phone" style="color:#7db8ff;width:16px"></i> <a href="tel:914424451902" style="color:rgba(255,255,255,.6)">+91 44 2445 1902</a></div>
           <div style="margin-top:.4rem"><i class="fas fa-envelope" style="color:#7db8ff;width:16px"></i> <a href="mailto:svcabs@gmail.com" style="color:rgba(255,255,255,.6)">svcabs@gmail.com</a></div>
         </div>
+        <!-- GBP-FOOTER:START -->
+        <div style="margin-top:.9rem;font-size:.82rem"><a href="https://g.page/r/CbVkC3xFDhQJEBM/review" target="_blank" rel="noopener" style="color:#7db8ff;font-weight:600"><i class="fab fa-google"></i> Review us on Google</a></div>
+        <!-- GBP-FOOTER:END -->
       </div>
     </div>
   </div>
@@ -1068,6 +1117,87 @@
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/OwlCarousel2/2.3.4/owl.carousel.min.js"></script>
+
+<!-- Booking-card fare estimate data. Generated from assets/data/fares.json by
+     tools/build-fares.mjs — do not hand-edit between the markers. -->
+<!-- FARES-WIDGET:START -->
+  <script type="application/json" id="fare-data">
+  {
+    "phone": "919444141019",
+    "footnote": "Indicative · tolls/parking at actuals · no advance · no surge",
+    "chips": [
+      {
+        "id": "swift-dzire",
+        "label": "Sedan",
+        "sub": "Dzire / Etios",
+        "short": "Dzire",
+        "airportFrom": 1400,
+        "local": {
+          "hrs": 4,
+          "km": 40,
+          "price": 1400
+        },
+        "outstation": {
+          "perKm": 15,
+          "minKm": 250,
+          "batta": 600
+        }
+      },
+      {
+        "id": "innova",
+        "label": "Innova",
+        "sub": null,
+        "short": "Innova",
+        "airportFrom": 1900,
+        "local": {
+          "hrs": 4,
+          "km": 40,
+          "price": 1900
+        },
+        "outstation": {
+          "perKm": 19,
+          "minKm": 250,
+          "batta": 700
+        }
+      },
+      {
+        "id": "crysta",
+        "label": "Innova Crysta",
+        "sub": null,
+        "short": "Innova Crysta",
+        "airportFrom": 2200,
+        "local": {
+          "hrs": 4,
+          "km": 40,
+          "price": 2200
+        },
+        "outstation": {
+          "perKm": 22,
+          "minKm": 250,
+          "batta": 700
+        }
+      },
+      {
+        "id": "hycross",
+        "label": "Hycross",
+        "sub": null,
+        "short": "Hycross",
+        "airportFrom": 2200,
+        "local": {
+          "hrs": 8,
+          "km": 80,
+          "price": 5500
+        },
+        "outstation": {
+          "perKm": 28,
+          "minKm": 300,
+          "batta": 800
+        }
+      }
+    ]
+  }
+  </script>
+  <!-- FARES-WIDGET:END -->
 
 <script>
 /* ── COPYRIGHT YEAR ──────────────────────────────── */
@@ -1103,24 +1233,127 @@ document.querySelectorAll('.navbar-nav .nav-link').forEach(link => {
 });
 
 /* ── BOOKING CARD → WHATSAPP ────────────── */
-/* Three fields only. Everything else is settled in the WhatsApp thread —
-   a long form in front of a frictionless channel just loses bookings. */
-document.getElementById('bookingForm').addEventListener('submit', function(e) {
-  e.preventDefault();
-  try {
-    const f     = this;
-    const trip  = f.querySelector('input[name="tripType"]:checked').value;
-    const name  = f.querySelector('[name="name"]').value.trim();
-    const phone = f.querySelector('[name="phone"]').value.trim();
-    const label = { local: 'Local ride', outstation: 'Outstation trip', airport: 'Airport transfer' }[trip];
+/* Three fields only, none required. Everything else is settled in the WhatsApp
+   thread — a long form in front of a frictionless channel just loses bookings.
+   Fares come from the #fare-data block generated from fares.json; nothing here
+   hardcodes a price. A missing rate shows "Get fare on WhatsApp", never ₹0. */
+(function () {
+  const form    = document.getElementById('bookingForm');
+  const chipsEl = document.getElementById('fareChips');
+  const estEl   = document.getElementById('fareEst');
+  const lineEl  = document.getElementById('fareEstLine');
+  const liveEl  = document.getElementById('fareEstLive');
+  const btnText = document.getElementById('bookBtnText');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-    const msg = `Hi! I would like to book a cab.%0A%0AName: ${encodeURIComponent(name)}%0APhone: ${encodeURIComponent(phone)}%0ATrip: ${encodeURIComponent(label)}`;
-    window.open(`https://api.whatsapp.com/send?phone=919444141019&text=${msg}`, '_blank');
-  } catch (err) {
-    alert('Something went wrong. Please message us directly on WhatsApp.');
-    console.error(err);
+  let fares = null;
+  try { fares = JSON.parse(document.getElementById('fare-data').textContent); } catch (err) { console.error(err); }
+  const phone = (fares && fares.phone) || '919444141019';
+  let chip = fares && fares.chips.length ? fares.chips[0] : null;
+  let shown = null;   // number currently on screen, for the count-up start
+  let raf = 0;
+
+  /* Indian digit grouping (12,34,567) — same rule as inr() in build-fares.mjs. */
+  function inr(n) {
+    const s = String(Math.round(n));
+    if (s.length <= 3) return '₹' + s;
+    return '₹' + s.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + s.slice(-3);
   }
-});
+
+  const trip = () => form.querySelector('input[name="tripType"]:checked').value;
+
+  /* → { pre, num, post, msg } for the selected chip and trip; num null = no published rate. */
+  function estimate(c, t) {
+    if (t === 'airport') {
+      return c.airportFrom
+        ? { pre: `${c.short} to MAA — from `, num: c.airportFrom, post: '', msg: `${c.short} (shown from ${inr(c.airportFrom)})` }
+        : null;
+    }
+    if (t === 'local') {
+      const p = c.local;
+      return p
+        ? { pre: `${c.short} · ${p.hrs} h / ${p.km} km — `, num: p.price, post: '', msg: `${c.short} · ${p.hrs} h / ${p.km} km (shown ${inr(p.price)})` }
+        : null;
+    }
+    const o = c.outstation;
+    if (!o) return null;
+    const batta = o.batta ? ` + ${inr(o.batta)} driver batta` : '';
+    return { pre: `${c.short} — `, num: o.perKm, post: `/km · min ${o.minKm} km/day${batta}`,
+             msg: `${c.short} (shown ${inr(o.perKm)}/km, min ${o.minKm} km/day${batta})` };
+  }
+
+  /* Counts up only on a vehicle change; a trip-type change swaps instantly
+     (₹1,300 → ₹15/km is not a count worth watching). */
+  function render(animate) {
+    if (!chip) return;
+    const e = estimate(chip, trip());
+    cancelAnimationFrame(raf);
+    if (!e) {
+      lineEl.textContent = `${chip.short} — Get fare on WhatsApp`;
+      liveEl.textContent = lineEl.textContent;
+      shown = null;
+      return;
+    }
+    liveEl.textContent = e.pre + inr(e.num) + e.post;
+    const from = shown;
+    shown = e.num;
+    if (!animate || from === null || from === e.num || reduceMotion.matches) {
+      lineEl.textContent = liveEl.textContent;
+      return;
+    }
+    const t0 = performance.now(), dur = 350;
+    (function tick(now) {
+      const k = Math.min(1, (now - t0) / dur);
+      const eased = 1 - Math.pow(1 - k, 3);
+      lineEl.textContent = e.pre + inr(from + (e.num - from) * eased) + e.post;
+      if (k < 1) raf = requestAnimationFrame(tick);
+    })(t0);
+  }
+
+  if (fares && chip) {
+    fares.chips.forEach((c, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'fare-chip';
+      b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+      b.textContent = c.label;
+      if (c.sub) { const s = document.createElement('small'); s.textContent = c.sub; b.appendChild(s); }
+      b.addEventListener('click', () => {
+        chipsEl.querySelectorAll('.fare-chip').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+        chip = c;
+        render(true);
+      });
+      chipsEl.appendChild(b);
+    });
+    document.getElementById('fareEstNote').textContent = fares.footnote;
+    form.querySelectorAll('input[name="tripType"]').forEach(r => r.addEventListener('change', () => render(false)));
+    chipsEl.hidden = false;
+    estEl.hidden = false;
+    btnText.textContent = 'Book this on WhatsApp';
+    render(false);
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    try {
+      const t     = trip();
+      const name  = form.querySelector('[name="cust_name"]').value.trim();
+      const tel   = form.querySelector('[name="cust_phone"]').value.trim();
+      const label = { local: 'a Local ride', outstation: 'an Outstation trip', airport: 'an Airport transfer' }[t];
+      const est   = chip && estimate(chip, t);
+      const what  = est ? est.msg : chip ? chip.short : '';
+
+      let msg = `Hi S V CABS, I'd like ${label}${what ? ' — ' + what : ''}.`;
+      if (name) msg += ` Name: ${name}.`;
+      if (tel)  msg += ` Phone: ${tel}.`;
+      msg += ' Pickup: ';
+      window.open(`https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(msg)}`, '_blank');
+    } catch (err) {
+      alert('Something went wrong. Please message us directly on WhatsApp.');
+      console.error(err);
+    }
+  });
+})();
 
 
 /* ── OWL CAROUSELS ───────────────────────────────── */

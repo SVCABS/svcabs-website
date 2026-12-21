@@ -1,0 +1,11 @@
+{
+  "_comment": "Site-wide settings rendered into the static pages by `node tools/build-site.mjs`. Never hand-edit HTML between GBP-* markers.",
+  "_gbpNote": "Google Business Profile. Ships hidden: nothing renders until review_url is set. The rating badge also needs show_badge: true and count >= 10. rating/count are updated by hand from the GBP dashboard — no Places API, no review widgets, and never aggregateRating schema (Google ignores self-serving LocalBusiness review markup).",
+  "gbp": {
+    "review_url": "https://g.page/r/CbVkC3xFDhQJEBM/review",
+    "maps_url": "https://maps.app.goo.gl/GTKWy6K5hmvCRwbw5?g_st=aw",
+    "rating": 4.8,
+    "count": 17,
+    "show_badge": true
+  }
+}

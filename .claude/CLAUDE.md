@@ -94,6 +94,9 @@ edit assets/data/fares.json  →  node tools/build-fares.mjs  →  commit both t
   the JSON. Run it before committing; it catches "edited the JSON, forgot to rebuild."
 - The generator is a hand-run maintenance utility, **not** a build step. The site still
   serves as plain static HTML with no toolchain — generated output is committed.
+- Backstop: `.github/workflows/build-tools.yml` runs both generators on every push to a
+  feature branch and commits any regenerated HTML back; on `master` it only runs `--check`.
+  Still run the tools locally — the action is a safety net, not the workflow.
 - Conventions that keep §10 honest:
   - `"status": "pending"` → renders a dashed card with a quote CTA and **no numbers**.
     Use this for any vehicle whose rate you don't have. The generator warns by name on
@@ -103,6 +106,22 @@ edit assets/data/fares.json  →  node tools/build-fares.mjs  →  commit both t
 - Mini bus, weddings and corporate are **quote-only by design**. Their rates may sit in
   the JSON for reference, but the generator never renders them as prices.
 - Which vehicles appear on which page is the `pages` block in the JSON — not the HTML.
+- The homepage booking-card estimate is the `widget` block: chip ids only, rates are read
+  from the vehicles. It renders into `index.html` between `<!-- FARES-WIDGET:START/END -->`.
+- Any rate change updates `fares.json`, `tariff.html`, the tariff PDF and the Excel workbook together.
+
+### 3.2 Google Business Profile links — `assets/data/site.json`
+
+```
+edit assets/data/site.json  →  node tools/build-site.mjs  →  commit both together
+```
+
+- Renders "Review us on Google" (every footer), "See us on Google Maps" (index contact)
+  and the rating badge (index hero + contact) between `<!-- GBP-*:START/END -->` markers.
+- Ships hidden: nothing renders while `gbp.review_url` is empty. The badge also needs
+  `show_badge: true` and `count >= 10`; rating/count are updated by hand.
+- Never add `aggregateRating` schema for our own reviews. No Places API, no review widgets.
+- `node tools/build-site.mjs --check` before committing, same as build-fares.
 
 ---
 

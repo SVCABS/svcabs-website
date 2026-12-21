@@ -6,8 +6,8 @@
  *   node tools/build-fares.mjs          regenerate and write
  *   node tools/build-fares.mjs --check  exit 1 if anything would change
  *
- * Never hand-edit HTML between the FARES:START/END or FARES-LD:START/END markers;
- * it is overwritten on every run.
+ * Never hand-edit HTML between the FARES:START/END, FARES-LD:START/END or
+ * FARES-WIDGET:START/END markers; it is overwritten on every run.
  */
 
 import { createHash } from 'node:crypto';
@@ -20,6 +20,8 @@ const DATA = join(ROOT, 'assets', 'data', 'fares.json');
 const CHECK = process.argv.includes('--check');
 const STAMP = process.argv.includes('--stamp-pdf');
 
+const WIDGET_START = '<!-- FARES-WIDGET:START -->';
+const WIDGET_END = '<!-- FARES-WIDGET:END -->';
 const CARD_START = '<!-- FARES:START -->';
 const CARD_END = '<!-- FARES:END -->';
 const LD_START = '<!-- FARES-LD:START -->';
@@ -378,6 +380,40 @@ function buildLd(data, cfg, file) {
     .join('\n')}\n  </script>`;
 }
 
+/* ── homepage widget data ────────────────────────────────── */
+
+/* Only the figures the booking-card estimate shows, as inline JSON — the page
+   never fetches fares.json, so it works from file:// and costs no request.
+   A 0 or missing rate becomes null, which the page renders as "Get fare on WhatsApp". */
+function buildWidget(data) {
+  const w = data.widget;
+  const rate = (n) => (Number(n) > 0 ? Number(n) : null);
+  const chips = w.chips.map((c) => {
+    const v = data.vehicles.find((x) => x.id === c.id);
+    if (!v) { fail(`widget.chips references unknown id "${c.id}"`); return null; }
+    if (v.status !== 'published') { fail(`widget.chips: "${c.id}" is not published`); return null; }
+    const pkg = [...(v.local?.packages ?? [])].sort((a, b) => a.price - b.price)[0];
+    return {
+      id: c.id,
+      label: c.label,
+      sub: c.sub ?? null,
+      short: c.short ?? v.name,
+      airportFrom: rate(v.airport?.from),
+      local: pkg && rate(pkg.price) ? { hrs: pkg.hrs, km: pkg.km, price: pkg.price } : null,
+      outstation: v.outstation && rate(v.outstation.addlKm)
+        ? { perKm: v.outstation.addlKm, minKm: v.outstation.minKm, batta: rate(v.driverBatta) }
+        : null,
+    };
+  }).filter(Boolean);
+  const doc = { phone: data.whatsapp.phone, footnote: w.footnote, chips };
+  /* "<" escaped so no value can close the script element early. */
+  const json = JSON.stringify(doc, null, 2).replace(/</g, '\\u003c');
+  return `  <script type="application/json" id="fare-data">\n${json
+    .split('\n')
+    .map((l) => '  ' + l)
+    .join('\n')}\n  </script>`;
+}
+
 /* ── marker splice ───────────────────────────────────────── */
 
 function splice(src, start, end, body, file, required) {
@@ -395,7 +431,10 @@ function splice(src, start, end, body, file, required) {
     fail(`${file}: ${end} appears before ${start}`);
     return src;
   }
-  const inner = body ? `\n${body}\n  ` : '\n  ';
+  /* Match the file's line endings — with core.autocrlf the checkout is CRLF, and an
+     LF splice would make --check report every page as stale on Windows. */
+  const eol = src.includes('\r\n') ? '\r\n' : '\n';
+  const inner = (body ? `\n${body}\n  ` : '\n  ').replace(/\r?\n/g, eol);
   return src.slice(0, i + start.length) + inner + src.slice(j);
 }
 
@@ -456,6 +495,24 @@ for (const [file, cfg] of Object.entries(data.pages)) {
   out = splice(out, LD_START, LD_END, cfg.schema ? buildLd(data, cfg, file) : '', file, false);
 
   if (out !== src) pending.push([file, path, out]);
+}
+
+if (data.widget) {
+  const file = data.widget.file;
+  const path = join(ROOT, file);
+  /* A page can carry both fare cards and the widget — splice onto the pending copy. */
+  const queued = pending.find(([f]) => f === file);
+  let src;
+  try {
+    src = queued ? queued[2] : readFileSync(path, 'utf8');
+  } catch {
+    fail(`widget.file "${file}" does not exist`);
+  }
+  if (src !== undefined) {
+    const out = splice(src, WIDGET_START, WIDGET_END, buildWidget(data), file, true);
+    if (queued) queued[2] = out;
+    else if (out !== src) pending.push([file, path, out]);
+  }
 }
 
 /* Phase 2 — abort before touching disk if anything is wrong. */
