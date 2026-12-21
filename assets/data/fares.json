@@ -1,5 +1,6 @@
 {
   "_comment": "SINGLE SOURCE OF TRUTH for all fares on svcabs.net. Edit this file, then run `node tools/build-fares.mjs` and commit the regenerated HTML alongside it. Never hand-edit HTML between the FARES:START/END markers.",
+  "_rateChange": "Any rate change updates fares.json, tariff.html, the PDF and the Excel workbook together.",
   "updated": "2026-08-08",
   "currency": "INR",
   "whatsapp": {
@@ -41,7 +42,7 @@
         { "hrs": 4, "km": 40, "price": 1400 },
         { "hrs": 8, "km": 80, "price": 2800 } ] },
       "outstation": { "base": 3750, "minKm": 250, "addlKm": 15 },
-      "airport": { "from": 1300 },
+      "airport": { "from": 1400 },
       "driverBatta": 600
     },
     {
@@ -51,7 +52,7 @@
         { "hrs": 4, "km": 40, "price": 1400 },
         { "hrs": 8, "km": 80, "price": 2800 } ] },
       "outstation": { "base": 3750, "minKm": 250, "addlKm": 15 },
-      "airport": { "from": 1300 },
+      "airport": { "from": 1400 },
       "driverBatta": 600
     },
     {
@@ -62,7 +63,7 @@
         { "hrs": 4, "km": 40, "price": 1400 },
         { "hrs": 8, "km": 80, "price": 2800 } ] },
       "outstation": { "base": 3750, "minKm": 250, "addlKm": 15 },
-      "airport": { "from": 1300 },
+      "airport": { "from": 1400 },
       "driverBatta": 600
     },
     {
@@ -73,7 +74,7 @@
         { "hrs": 4, "km": 40, "price": 1900 },
         { "hrs": 8, "km": 80, "price": 3800 } ] },
       "outstation": { "base": 4750, "minKm": 250, "addlKm": 19 },
-      "airport": { "from": 2100 },
+      "airport": { "from": 1900 },
       "driverBatta": 700
     },
     {
@@ -84,7 +85,7 @@
         { "hrs": 4, "km": 40, "price": 2200 },
         { "hrs": 8, "km": 80, "price": 4400 } ] },
       "outstation": { "base": 5500, "minKm": 250, "addlKm": 22 },
-      "airport": { "from": 2100 },
+      "airport": { "from": 2200 },
       "driverBatta": 700
     },
     {
@@ -94,7 +95,7 @@
       "local": { "addlKm": 28, "addlHr": 550, "packages": [
         { "hrs": 8, "km": 80, "price": 5500 } ] },
       "outstation": { "base": 8400, "minKm": 300, "addlKm": 28 },
-      "airport": { "from": 2100 },
+      "airport": { "from": 2200 },
       "driverBatta": 800
     },
     {
@@ -104,7 +105,7 @@
         { "hrs": 4, "km": 40, "price": 1900 },
         { "hrs": 8, "km": 80, "price": 3800 } ] },
       "outstation": { "base": 4750, "minKm": 250, "addlKm": 19 },
-      "airport": { "from": 2100 },
+      "airport": { "from": 1900 },
       "driverBatta": 700
     },
     {
@@ -114,7 +115,7 @@
         { "hrs": 4, "km": 40, "price": 1900 },
         { "hrs": 8, "km": 80, "price": 3800 } ] },
       "outstation": { "base": 4750, "minKm": 250, "addlKm": 19 },
-      "airport": { "from": 2100 },
+      "airport": { "from": 1900 },
       "driverBatta": 700
     },
 
@@ -203,6 +204,18 @@
       "cta": "corporate"
     }
   ],
+
+  "_widgetNote": "Homepage booking-card fare estimate. Holds no rates — each chip points at a vehicle above and the generator copies its figures into index.html between FARES-WIDGET markers.",
+  "widget": {
+    "file": "index.html",
+    "footnote": "Indicative · tolls/parking at actuals · no advance · no surge",
+    "chips": [
+      { "id": "swift-dzire", "label": "Sedan", "sub": "Dzire / Etios", "short": "Dzire" },
+      { "id": "innova", "label": "Innova", "short": "Innova" },
+      { "id": "crysta", "label": "Innova Crysta", "short": "Innova Crysta" },
+      { "id": "hycross", "label": "Hycross", "short": "Hycross" }
+    ]
+  },
 
   "pages": {
     "tariff.html":                           { "groups": ["cars", "vans"], "fields": "full",       "quoteOnly": true, "terms": true, "pdf": true, "schema": true },

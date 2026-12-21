@@ -340,8 +340,98 @@
     .client-tile span { font-family: var(--font-display); font-weight: 600; font-size: .97rem; line-height: 1.4; color: var(--navy); }
     .client-tile small { display: block; font-family: var(--font-body); font-weight: 400; font-size: .74rem; line-height: 1.45; color: var(--gray); margin-top: .25rem; }
 
+    /* "How a pilot works" track. The resting state is fully visible; the hidden
+       start state only applies once JS adds .pilot-anim (never under reduced motion).
+       Animates transform/opacity only. */
+    .pilot-track { list-style: none; padding: 0; margin: .5rem 0 2.4rem; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4rem; }
+    .pilot-step { position: relative; padding: 1.6rem 1.4rem; background: var(--white); border: 1px solid var(--light); border-radius: var(--radius); }
+    .pilot-step h3 { font-size: 1.05rem; color: var(--navy); margin-bottom: .4rem; }
+    .pilot-step p { color: var(--gray); font-size: .9rem; line-height: 1.6; margin: 0; }
+    .pilot-num { position: relative; z-index: 1; width: 52px; height: 52px; border-radius: 50%; background: var(--navy); color: var(--white); font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; margin-bottom: .9rem; }
+    .pilot-step.is-hook { border-color: #0d6efd; }
+    .pilot-step.is-hook .pilot-num { background: #0d6efd; }
+    .pilot-step.is-hook .pilot-num::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #0d6efd; opacity: 0; }
+    .pilot-line { position: absolute; z-index: 0; background: #0d6efd; height: 2px; top: calc(1.6rem + 25px); left: calc(1.4rem + 52px + .5rem); right: calc(-1.4rem - 1px); transform-origin: left center; }
+    .pilot-week { display: flex; align-items: center; gap: .25rem; margin-top: .9rem; }
+    .pilot-week b { font-size: .68rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--gray); margin-right: .2rem; }
+    .pilot-week i { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: .7rem; font-weight: 600; color: var(--white); background: #0d6efd; }
+    .pilot-check { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .9rem; }
+    .pilot-check i { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .6rem; border-radius: 999px; background: var(--light); color: var(--navy); font-style: normal; font-size: .72rem; font-weight: 600; }
+    .pilot-check b { color: #0d6efd; font-size: .62rem; }
+    /* Two-row flip: "Draft" above "Signed off"; the resting state shows the second row. */
+    .pilot-status { display: inline-block; height: 1.9em; line-height: 1.9em; overflow: hidden; margin-top: .9rem; padding: 0 .75rem; border-radius: 999px; background: var(--light); font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #0d6efd; vertical-align: top; }
+    .pilot-status-roll { display: block; transform: translateY(-50%); }
+    .pilot-status-roll > span { display: block; height: 1.9em; }
+    .pilot-status .is-draft { color: var(--gray); }
+    .pilot-num, .pilot-check, .pilot-status, .pilot-week, .pilot-stamp { user-select: none; }
+    .pilot-stamp { display: inline-flex; align-items: center; gap: .35rem; margin-top: .9rem; padding: .2rem .65rem; border: 1.5px solid var(--navy); border-radius: 6px; color: var(--navy); font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; transform: rotate(-3deg); }
+    .pilot-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .8rem 1.4rem; }
+    .pilot-mail { display: inline-flex; align-items: center; gap: .45rem; padding: .75rem 1.6rem; border: 1.5px solid #0d6efd; border-radius: 8px; color: #0d6efd; font-weight: 600; font-size: .92rem; }
+    .pilot-mail:hover { background: var(--light); color: var(--navy); }
+
+    /* ── Animation: a "vehicle" runs the route step to step, lighting each stop.
+       Everything below needs .pilot-anim, which JS adds only when motion is allowed. */
+    .pilot-road { background: none; border-top: 2px dashed #cfe0fb; }
+    .pilot-runner { display: none; }
+    .pilot-anim .pilot-runner { display: block; position: absolute; z-index: 3; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: #0d6efd; box-shadow: 0 0 0 4px rgba(13,110,253,.18), 0 0 16px rgba(13,110,253,.6); opacity: 0; pointer-events: none; }
+    /* Comet tail trailing behind the direction of travel. */
+    .pilot-anim .pilot-runner::after { content: ''; position: absolute; top: 6px; right: 7px; width: 44px; height: 2px; background: linear-gradient(90deg, rgba(13,110,253,0), rgba(13,110,253,.8)); }
+    .pilot-anim .pilot-runner.is-v::after { top: auto; bottom: 7px; right: 6px; width: 2px; height: 44px; background: linear-gradient(180deg, rgba(13,110,253,0), rgba(13,110,253,.8)); }
+
+    .pilot-anim .pilot-step { opacity: 0; transform: translateY(24px) scale(.97); transition: opacity .55s ease, transform .55s cubic-bezier(.2,.8,.2,1); transition-delay: calc(var(--i) * 120ms); }
+    .pilot-anim.is-in .pilot-step { opacity: 1; transform: none; }
+    .pilot-anim .pilot-line:not(.pilot-road) { transform: scaleX(0); }
+    /* Stop not yet reached: numeral dimmed and shrunk; it pops in when the runner arrives. */
+    .pilot-anim .pilot-num { opacity: .3; transform: scale(.8); transition: opacity .3s ease, transform .5s cubic-bezier(.34,1.56,.64,1); }
+    .pilot-anim .is-on .pilot-num { opacity: 1; transform: none; }
+    .pilot-roll-win { display: block; height: 1.3em; line-height: 1.3em; overflow: hidden; }
+    .pilot-roll { display: block; }
+    .pilot-roll span { display: block; height: 1.3em; }
+    /* Arrival flash: a ring traces the card, and a sheen sweeps across it. */
+    .pilot-anim .pilot-step::before { content: ''; position: absolute; inset: -1px; border: 1.5px solid #0d6efd; border-radius: inherit; opacity: 0; pointer-events: none; }
+    .pilot-anim .pilot-step.is-on::before { animation: pilot-ring 1.3s ease-out both; }
+    .pilot-anim .pilot-step.is-hook.is-on::before { animation: none; }
+    .pilot-sheen { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+    .pilot-sheen::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 60%; background: linear-gradient(100deg, rgba(13,110,253,0), rgba(13,110,253,.09), rgba(13,110,253,0)); transform: translateX(-110%); }
+    .pilot-anim .is-on .pilot-sheen::before { animation: pilot-sheen .9s ease-out both; }
+    /* Week strip ticks through the pilot days; the stamp lands on the invoice step. */
+    .pilot-anim .pilot-week i { opacity: .2; transform: scale(.7); transition: opacity .2s ease, transform .35s cubic-bezier(.34,1.56,.64,1); }
+    .pilot-anim .pilot-week i.is-lit { opacity: 1; transform: none; }
+    .pilot-anim .pilot-check i { opacity: .25; transition: opacity .25s ease; }
+    .pilot-anim .pilot-check b { transform: scale(0); transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+    .pilot-anim .pilot-check i.is-lit { opacity: 1; }
+    .pilot-anim .pilot-check i.is-lit b { transform: none; }
+    .pilot-anim .pilot-status-roll { transform: none; transition: transform .55s cubic-bezier(.34,1.56,.64,1); }
+    .pilot-anim .is-signed .pilot-status-roll { transform: translateY(-50%); }
+    .pilot-anim .pilot-stamp { opacity: 0; transform: scale(1.8) rotate(-14deg); }
+    .pilot-anim .is-on .pilot-stamp { animation: pilot-stamp .5s cubic-bezier(.3,1.5,.6,1) .35s both; }
+    .pilot-anim .is-hook.is-pulse .pilot-num::after { animation: pilot-pulse 1.6s ease-out 3; }
+
+    @keyframes pilot-pulse {
+      0%   { opacity: .7; transform: scale(1); }
+      100% { opacity: 0;  transform: scale(1.6); }
+    }
+    @keyframes pilot-ring {
+      0%   { opacity: 0; }
+      25%  { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    @keyframes pilot-sheen {
+      to { transform: translateX(230%); }
+    }
+    @keyframes pilot-stamp {
+      0%   { opacity: 0; transform: scale(1.8) rotate(-14deg); }
+      100% { opacity: 1; transform: rotate(-3deg); }
+    }
+
     @media (max-width: 991px) {
       .client-grid { grid-template-columns: repeat(3, 1fr); }
+      .pilot-track { grid-template-columns: 1fr; max-width: 560px; margin-left: auto; margin-right: auto; }
+      .pilot-step { padding-left: calc(1.4rem + 52px + 1rem); min-height: calc(52px + 3.2rem); }
+      .pilot-num { position: absolute; left: 1.4rem; top: 1.6rem; margin: 0; }
+      .pilot-line { width: 2px; height: auto; left: calc(1.4rem + 25px); right: auto; top: calc(1.6rem + 52px + .5rem); bottom: calc(-1.4rem - 1px); transform-origin: center top; }
+      .pilot-road { border-top: 0; border-left: 2px dashed #cfe0fb; }
+      .pilot-anim .pilot-line:not(.pilot-road) { transform: scaleY(0); }
     }
     @media (max-width: 767px) {
       .cform-wrap { padding: 1.8rem 1.3rem; }
@@ -586,30 +676,48 @@
   </div>
 </section>
 
-<!-- ONBOARDING -->
-<section class="lp-section">
+<!-- ONBOARDING — how a pilot works -->
+<section class="lp-section" id="pilot">
   <div class="container">
     <div class="text-center" style="max-width:680px;margin:0 auto 2.5rem">
-      <div class="eyebrow">Getting started</div>
+      <div class="eyebrow">How a pilot works</div>
       <h2>Start with a one-week pilot on one route</h2>
       <p class="lp-prose" style="color:var(--gray);line-height:1.8">You should not have to sign a transport contract on the strength of a sales meeting. Run us on a single route for a week, watch what actually happens at 6 a.m., and decide from there.</p>
     </div>
-    <div class="step-row">
-      <div class="step">
-        <div class="step-num">1</div>
-        <h3>Tell us the shape of it</h3>
-        <p>Office locations, rough headcount, shift timings and the routes that give you the most trouble. A short call is usually enough to scope it.</p>
-      </div>
-      <div class="step">
-        <div class="step-num">2</div>
-        <h3>Run a one-week pilot</h3>
-        <p>We put vehicles and named drivers on one route for a week at agreed rates. You see the punctuality, the drivers and the trip records before committing to anything.</p>
-      </div>
-      <div class="step">
-        <div class="step-num">3</div>
-        <h3>Review the record, then expand</h3>
-        <p>We walk through how the week actually went — pickups made, timings held, any misses and why. If it worked, we scale to the remaining routes and move to monthly billing.</p>
-      </div>
+    <!-- TODO: step 4 gets a "See a sample monthly report" card once the sample MIS PDF
+         exists — its columns must match what the billing system actually produces. -->
+    <ol class="pilot-track" id="pilotTrack">
+      <li class="pilot-step" style="--i:0">
+        <span class="pilot-line" aria-hidden="true"></span>
+        <span class="pilot-num" aria-hidden="true" data-n="1">01</span>
+        <h3>Site survey</h3>
+        <p>We visit, map shift timings, headcount per shift and pickup clusters.</p>
+        <span class="pilot-check" aria-hidden="true"><i><b class="fas fa-check"></b> Shifts</i><i><b class="fas fa-check"></b> Headcount</i><i><b class="fas fa-check"></b> Pickups</i></span>
+      </li>
+      <li class="pilot-step" style="--i:1">
+        <span class="pilot-line" aria-hidden="true"></span>
+        <span class="pilot-num" aria-hidden="true" data-n="2">02</span>
+        <h3>Route plan</h3>
+        <p>Routes, vehicle mix and night-shift safety protocol shared for sign-off.</p>
+        <span class="pilot-status" aria-hidden="true"><span class="pilot-status-roll"><span class="is-draft">Draft</span><span><b class="fas fa-check"></b> Signed off</span></span></span>
+      </li>
+      <li class="pilot-step is-hook" style="--i:2">
+        <span class="pilot-line" aria-hidden="true"></span>
+        <span class="pilot-num" aria-hidden="true" data-n="3">03</span>
+        <h3>1-week pilot</h3>
+        <p>Live operations on agreed routes. Named account contact, backup vehicle on standby.</p>
+        <span class="pilot-week" aria-hidden="true"><b>Day</b><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i><i>6</i><i>7</i></span>
+      </li>
+      <li class="pilot-step" style="--i:3">
+        <span class="pilot-num" aria-hidden="true" data-n="4">04</span>
+        <h3>Monthly GST invoice + trip logs</h3>
+        <p>One invoice, with every trip logged and reconciled.</p>
+        <span class="pilot-stamp" aria-hidden="true"><i class="fas fa-check"></i> Reconciled</span>
+      </li>
+    </ol>
+    <div class="pilot-cta">
+      <a href="https://api.whatsapp.com/send?phone=919444141019&text=Hi%20S%20V%20CABS%2C%20I'd%20like%20to%20start%20a%20one-week%20pilot%20for%20employee%20transport.%20Company%3A%20" target="_blank" rel="noopener" class="btn-gold"><i class="fab fa-whatsapp"></i> Start a 1-week pilot</a>
+      <a href="mailto:svcabs@gmail.com?subject=One-week%20pilot%20request&body=Hi%20S%20V%20CABS%2C%0A%0AWe%20would%20like%20to%20start%20a%20one-week%20pilot.%0A%0ACompany%3A%20%0AContact%20name%3A%20%0APhone%3A%20%0AOffice%20location(s)%3A%20%0AApprox.%20headcount%20per%20shift%3A%20%0AShift%20timings%3A%20%0A" class="pilot-mail"><i class="fas fa-envelope"></i> Email us instead</a>
     </div>
   </div>
 </section>
@@ -795,6 +903,9 @@
           <div><i class="fas fa-phone" style="color:#7db8ff;width:16px"></i> <a href="tel:914424451902" style="color:rgba(255,255,255,.6)">+91 44 2445 1902</a></div>
           <div style="margin-top:.4rem"><i class="fas fa-envelope" style="color:#7db8ff;width:16px"></i> <a href="mailto:svcabs@gmail.com" style="color:rgba(255,255,255,.6)">svcabs@gmail.com</a></div>
         </div>
+        <!-- GBP-FOOTER:START -->
+        <div style="margin-top:.9rem;font-size:.82rem"><a href="https://g.page/r/CbVkC3xFDhQJEBM/review" target="_blank" rel="noopener" style="color:#7db8ff;font-weight:600"><i class="fab fa-google"></i> Review us on Google</a></div>
+        <!-- GBP-FOOTER:END -->
       </div>
     </div>
   </div>
@@ -853,6 +964,148 @@ Sent from the corporate page on svcabs.net
 `);
     window.location.href = `mailto:svcabs@gmail.com?subject=${subject}&body=${body}`;
   });
+
+  /* "How a pilot works" — plays once when the track scrolls into view. Cards rise,
+     then a runner drives the route stop to stop: each arrival rolls the numeral like
+     a departures board and flashes the card; the pilot week ticks through its days,
+     and the invoice step gets stamped. Skipped entirely under reduced motion or
+     without IntersectionObserver / Web Animations, leaving the fully visible
+     resting state. Any failure mid-run also drops back to that state. */
+  (function () {
+    const track = document.getElementById('pilotTrack');
+    if (!track || !('IntersectionObserver' in window) || !Element.prototype.animate ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const steps = [...track.querySelectorAll('.pilot-step')];
+    const nums  = steps.map((s) => s.querySelector('.pilot-num'));
+    const lines = steps.map((s) => s.querySelector('.pilot-line'));
+    const wait  = (ms) => new Promise((r) => setTimeout(r, ms));
+    const EASE  = 'cubic-bezier(.45,0,.25,1)';
+
+    track.classList.add('pilot-anim');
+
+    /* Odometer numerals: a column 00…0n that rolls up on arrival. */
+    const rolls = nums.map((n) => {
+      const win = document.createElement('span');
+      const roll = document.createElement('span');
+      win.className = 'pilot-roll-win';
+      roll.className = 'pilot-roll';
+      for (let k = 0; k <= Number(n.dataset.n); k++) {
+        const d = document.createElement('span');
+        d.textContent = String(k).padStart(2, '0');
+        roll.appendChild(d);
+      }
+      n.textContent = '';
+      win.appendChild(roll);
+      n.appendChild(win);
+      return roll;
+    });
+    steps.forEach((s) => {
+      const sheen = document.createElement('span');
+      sheen.className = 'pilot-sheen';
+      sheen.setAttribute('aria-hidden', 'true');
+      s.appendChild(sheen);
+    });
+    /* Dashed "road" under each connector, so the route is visible before it is driven. */
+    lines.forEach((l) => {
+      if (!l) return;
+      const road = l.cloneNode();
+      road.classList.add('pilot-road');
+      l.before(road);
+    });
+    const runner = document.createElement('span');
+    runner.className = 'pilot-runner';
+    runner.setAttribute('aria-hidden', 'true');
+    track.appendChild(runner);
+
+    const box = (el) => {
+      const a = el.getBoundingClientRect(), t = track.getBoundingClientRect();
+      return { l: a.left - t.left, t: a.top - t.top, r: a.right - t.left, b: a.bottom - t.top };
+    };
+
+    function arrive(i) {
+      steps[i].classList.add('is-on');
+      const n = Number(nums[i].dataset.n);
+      rolls[i].animate(
+        [{ transform: 'translateY(0)' }, { transform: `translateY(${-1.3 * n}em)` }],
+        { duration: 380 + n * 110, easing: 'cubic-bezier(.2,.9,.3,1.2)', fill: 'forwards' }
+      );
+    }
+
+    /* Runner goes from the edge of numeral i to the edge of numeral i+1. The connector
+       fills over the same eased timeline, keyed to where it sits along that path, so
+       the line always ends exactly under the runner. */
+    async function drive(i) {
+      const a = box(nums[i]), b = box(nums[i + 1]), ln = box(lines[i]);
+      const ax = (a.l + a.r) / 2, ay = (a.t + a.b) / 2, bx = (b.l + b.r) / 2, by = (b.t + b.b) / 2;
+      const horiz = Math.abs(bx - ax) > Math.abs(by - ay);
+      const from = horiz ? [a.r + 6, ay] : [ax, a.b + 6];
+      const to   = horiz ? [b.l - 6, by] : [bx, b.t - 6];
+      const dist = horiz ? to[0] - from[0] : to[1] - from[1];
+      const clamp = (v) => Math.min(1, Math.max(0, v));
+      const o1 = clamp(((horiz ? ln.l : ln.t) - (horiz ? from[0] : from[1])) / dist);
+      const o2 = Math.max(o1, clamp(((horiz ? ln.r : ln.b) - (horiz ? from[0] : from[1])) / dist));
+      const shut = horiz ? 'scaleX(0)' : 'scaleY(0)';
+      const dur = Math.max(650, Math.min(1100, dist * 2.2));
+
+      runner.classList.toggle('is-v', !horiz);
+      lines[i].animate(
+        [{ transform: shut, offset: 0 }, { transform: shut, offset: o1 },
+         { transform: 'none', offset: o2 }, { transform: 'none', offset: 1 }],
+        { duration: dur, easing: EASE, fill: 'forwards' }
+      );
+      const at = (p) => `translate(${p[0]}px, ${p[1]}px)`;
+      await runner.animate(
+        [{ transform: at(from), opacity: 0, offset: 0 },
+         { opacity: 1, offset: 0.1 },
+         { opacity: 1, offset: 0.88 },
+         { transform: at(to), opacity: 0, offset: 1 }],
+        { duration: dur, easing: EASE, fill: 'forwards' }
+      ).finished;
+    }
+
+    async function light(nodes, gap) {
+      for (const n of nodes) {
+        n.classList.add('is-lit');
+        await wait(gap);
+      }
+    }
+
+    async function run() {
+      track.classList.add('is-in');
+      await wait(480);
+      /* Survey: tick off what gets mapped. */
+      arrive(0);
+      await wait(250);
+      await light(steps[0].querySelectorAll('.pilot-check i'), 170);
+      await drive(0); arrive(1);
+      /* Route plan: the status flips from Draft to Signed off. */
+      await wait(450);
+      steps[1].classList.add('is-signed');
+      await wait(550);
+      await drive(1); arrive(2);
+      /* The pilot week: tick through the seven days, then pulse the hook numeral. */
+      await wait(300);
+      await light(steps[2].querySelectorAll('.pilot-week i'), 120);
+      steps[2].classList.add('is-pulse');
+      await wait(250);
+      await drive(2); arrive(3);
+      await wait(900);
+      runner.remove();
+    }
+
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      run().catch((err) => {
+        console.error(err);
+        runner.remove();
+        nums.forEach((n) => { n.textContent = n.dataset.n.padStart(2, '0'); });
+        track.classList.remove('pilot-anim');
+      });
+    }, { threshold: 0.3 });
+    io.observe(track);
+  })();
 
   /* Clear the error highlight as soon as a field is corrected. */
   ['cf-company', 'cf-name', 'cf-contact', 'cf-req'].forEach((id) => {

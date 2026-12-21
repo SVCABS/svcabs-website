@@ -1,0 +1,83 @@
+# Keeps generated HTML in sync with assets/data/*.json (see .claude/CLAUDE.md §3.1, §3.2).
+#
+#   push to a feature branch → run build-fares + build-site, commit any output back
+#   push to master           → --check only; fails if a page is out of sync
+#
+# The tools use Node built-ins only, so there is no install step.
+# --stamp-pdf is never run here: re-exporting the tariff PDF is a manual step.
+
+name: Build fares & site
+
+on:
+  push:
+    paths:
+      - 'assets/data/fares.json'
+      - 'assets/data/site.json'
+      - 'assets/docs/**'
+      - 'tools/**'
+      - '*.html'
+      - '.github/workflows/build-tools.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: build-tools-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  regenerate:
+    name: Regenerate and commit
+    if: github.ref != 'refs/heads/master' && startsWith(github.ref, 'refs/heads/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Build fares
+        run: node tools/build-fares.mjs
+
+      - name: Build site (GBP links)
+        run: node tools/build-site.mjs
+
+      - name: Verify in sync
+        run: |
+          node tools/build-fares.mjs --check
+          node tools/build-site.mjs --check
+
+      - name: Commit regenerated pages
+        run: |
+          if git diff --quiet; then
+            echo "Generated output already up to date."
+            exit 0
+          fi
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- '*.html'
+          git commit -m "chore: regenerate pages from fares.json / site.json"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+  check:
+    name: Check generated output
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: build-fares --check
+        run: node tools/build-fares.mjs --check
+
+      - name: build-site --check
+        run: node tools/build-site.mjs --check
